@@ -43,3 +43,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v13.0
 - Dark/light switching no longer closes app; push clicks deep-link to article; first manual push campaign delivered.
+
+## v14.0
+- Latest feed refreshes on push click/return; Cloudflare HTML challenge no longer poisons API cache.
