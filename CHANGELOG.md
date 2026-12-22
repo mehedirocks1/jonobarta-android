@@ -19,3 +19,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v5.0
 - Uncropped padded site logo, faster splash decode.
+
+## v6.0
+- Circle full-fill adaptive app icon (no white ring), system splash.
