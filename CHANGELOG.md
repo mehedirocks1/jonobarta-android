@@ -64,3 +64,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v20.0
 - Single continuous opening splash (no double load/restart); pull-down-to-refresh removed (auto-refresh covers it).
+
+## v21.0
+- Ring loading on all navigation (post->home, categories, tabs, drawer, search, load more); article formatting fixed (bold, headings, red tappable links, lists, quotes, tables); post-page features: Key Points, AI Summary, Open Questions, byline/date/reading time, image caption/credit, share bar (related stories and tags intentionally excluded). Plugin 2.2.0 app-article endpoint.
