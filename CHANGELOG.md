@@ -28,3 +28,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v8.0
 - Separate SplashActivity launcher so splash always shows.
+
+## v9.0
+- Splash default bright/light, then follows reader light/dark choice; loading dots close under logo.
