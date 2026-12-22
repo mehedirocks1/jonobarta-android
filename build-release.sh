@@ -11,7 +11,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 BT="$PWD/tools/bt36/android-16"
 AJAR="$PWD/tools/android-36/android-36/android.jar"
 BUNDLETOOL="$PWD/tools/bundletool-all-1.18.3.jar"
-MIN=24; TARGET=36; VER=23.0
+MIN=24; TARGET=36; VER=24.0
 mkdir -p build release
 
 # --- upload keystore (generated once) ---

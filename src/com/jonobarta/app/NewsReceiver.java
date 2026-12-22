@@ -58,6 +58,9 @@ public class NewsReceiver extends BroadcastReceiver{
    c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")==0;}
 
  static void check(Context c)throws Exception{
+  // v24: GitHub app-update notice (independent of news settings,
+  // throttled inside, one notification per version).
+  try{UpdateChecker.checkBackground(c);}catch(Exception ignored){}
   SharedPreferences sp=c.getSharedPreferences("p",0);
   int notifiedPostId=0;
 

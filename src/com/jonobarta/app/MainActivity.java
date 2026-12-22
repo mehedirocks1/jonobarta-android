@@ -9,7 +9,7 @@ import org.json.*;import java.io.*;import java.net.*;import java.text.*;import j
 public class MainActivity extends Activity{
  static final String API="https://jonobarta.com/wp-json/wp/v2/";
  static int RED=0xFFC62828; // accent, remote-configurable from App Control plugin
- static final int VERSION_CODE=24; static final String VERSION_NAME="23.0";
+ static final int VERSION_CODE=25; static final String VERSION_NAME="24.0";
  LinearLayout root,list;View drawer;ScrollView feedScroll;TextView status,ticker;HorizontalScrollView catBar;
  EditText search;LinearLayout searchRow;FrameLayout frame;View progress;
  ExecutorService ex=Executors.newFixedThreadPool(4);
@@ -25,7 +25,7 @@ public class MainActivity extends Activity{
  // article wrap, deferred splash-alias sync, notification deep-link.
  java.util.List<Animator> anims=new java.util.ArrayList<>();
  View articleWrap,maintenanceView; long lastToggleAt=0;
- boolean aliasDirty=false,fromNotification=false,updateDialogShown=false;
+ boolean aliasDirty=false,fromNotification=false,updateDialogShown=false,ghUpdateShown=false;
  long lastFeedAt=0; int loadSeq=0; View selCatCell;
  // v16 near-instant Latest: foreground auto-refresh + pending-new pill
  Handler autoHandler=new Handler(Looper.getMainLooper());
@@ -95,7 +95,21 @@ public class MainActivity extends Activity{
   boolean deepLink=launch!=null&&(launch.getIntExtra("postId",0)>0
    ||(launch.getStringExtra("url")!=null&&!launch.getStringExtra("url").isEmpty()));
   if(!deepLink)showLoadSplash();
-  loadCats();load(true,false,!deepLink);fetchCfg();ping();handleNotificationIntent(getIntent());}
+  loadCats();load(true,false,!deepLink);fetchCfg();ping();handleNotificationIntent(getIntent());
+  // v24: GitHub update check (dialog if a newer version is published;
+  // throttled + snoozable, never blocks reading).
+  UpdateChecker.checkForeground(this,(version,url,notes)->runOnUiThread(()->{
+   if(isFinishing()||ghUpdateShown)return;ghUpdateShown=true;
+   String msg="Jonobarta v"+version+" is available (you have v"+VERSION_NAME+").";
+   if(notes!=null&&!notes.trim().isEmpty()){
+    String n=notes.trim();if(n.length()>400)n=n.substring(0,400)+"…";
+    msg+="\n\n"+n;}
+   new AlertDialog.Builder(this).setTitle("Update available")
+    .setMessage(msg)
+    .setPositiveButton("Update now",(d,w)->openUrl(url))
+    .setNegativeButton("Later",(d,w)->UpdateChecker.snooze(this,version))
+    .setOnCancelListener(d->UpdateChecker.snooze(this,version))
+    .show();}));}
 
  /* ---------- chrome ---------- */
  void build(){for(Animator a:anims)a.cancel();anims.clear();

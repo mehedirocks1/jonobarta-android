@@ -73,3 +73,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v23.0
 - Share bar icon-only buttons (WhatsApp/Facebook/X/Copy/More); Key Points fixed (theme meta, in-body list, AI-summary fallback); native Promise Clock, Rumor Check, Price Truth and Dhaka Live (Traffic + Load Shedding) screens. Plugin 2.3.0 app-features endpoint.
+
+## v24.0
+- App update check from GitHub: checks github.com/mehedirocks1/jonobarta-android latest Release (tags fallback), shows an Update available dialog on app open and one background notification per new version, with download link to the GitHub APK / jonobarta.com/app/. Later snoozes 24h; checks throttled (6h foreground, 12h background).
