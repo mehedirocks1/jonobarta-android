@@ -34,3 +34,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v10.0
 - App Control plugin groundwork / remote config groundwork.
+
+## v11.0
+- LedgerPress App Control plugin 2.0 full controls (ticker, maintenance, announcement, force update, categories, notifications, manual push, promo, drawer links); splash dots fix; less-flat thumbnail ratios.
