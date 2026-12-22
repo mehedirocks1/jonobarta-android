@@ -46,3 +46,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v14.0
 - Latest feed refreshes on push click/return; Cloudflare HTML challenge no longer poisons API cache.
+
+## v15.0
+- Saved bookmark filled red + 'Saved' label; Saved tab shows only bookmarks; selected category tab stays visibly selected.
