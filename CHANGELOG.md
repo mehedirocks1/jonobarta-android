@@ -52,3 +52,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v16.0
 - Latest auto-refresh every 60s in foreground, resume always refreshes, cache-busting on every request, 'New stories' pill instead of scroll jump.
+
+## v17.0
+- Fast loading: instant cached render, single fast app-feed endpoint (plugin 2.1.0) with REST fallback, smaller first page, separate image pool, tighter timeouts.
