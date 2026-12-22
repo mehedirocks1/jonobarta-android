@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:windowBackground">@drawable/splash_window_light</item>
+ </style>
+ <!-- Default splash is bright/light; dark only after the reader chooses it. -->
+ <style name="SplashTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:windowBackground">@drawable/splash_window_light</item>
+  <item name="android:windowNoTitle">true</item>
+ </style>
+ <style name="SplashThemeLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:windowBackground">@drawable/splash_window_light</item>
+  <item name="android:windowNoTitle">true</item>
+ </style>
+ <style name="SplashThemeDark" parent="@android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">@drawable/splash_window_dark</item>
+  <item name="android:windowNoTitle">true</item>
+ </style>
+</resources>

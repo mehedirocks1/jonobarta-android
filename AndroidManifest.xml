@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.jonobarta.app" android:versionCode="22" android:versionName="21.0">
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <application android:label="Jonobarta" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true" android:enableOnBackInvokedCallback="true">
+  <activity android:name=".SplashActivity" android:exported="false" android:theme="@style/SplashThemeLight" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden"/>
+  <!-- Launcher aliases carry the splash theme: light is the default, the app
+       switches to the dark alias only when the reader chooses dark mode, so
+       the system starting window already matches their choice. -->
+  <activity-alias android:name=".SplashLight" android:targetActivity=".SplashActivity" android:exported="true" android:enabled="true" android:label="Jonobarta" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/SplashThemeLight">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".SplashDark" android:targetActivity=".SplashActivity" android:exported="true" android:enabled="false" android:label="Jonobarta" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/SplashThemeDark">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity android:name=".MainActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"/>
+  <receiver android:name=".NewsReceiver" android:exported="false"/>
+  <receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
+ </application>
+</manifest>

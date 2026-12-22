@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Starting-window splash (light, the default): drawn by the system before
+     any app code runs, so the first frame is already bright. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <item android:drawable="@color/splash_light_bg"/>
+ <item android:bottom="135dp">
+  <bitmap android:src="@drawable/splash_icon" android:gravity="center"/>
+ </item>
+ <item android:top="95dp">
+  <bitmap android:src="@drawable/logo_full" android:gravity="center"/>
+ </item>
+</layer-list>

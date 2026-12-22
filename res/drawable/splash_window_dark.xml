@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Starting-window splash (dark): used only when the reader has chosen
+     dark mode, via the SplashDark launcher alias. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <item android:drawable="@color/splash_dark_bg"/>
+ <item android:bottom="135dp">
+  <bitmap android:src="@drawable/splash_icon" android:gravity="center"/>
+ </item>
+ <item android:top="95dp">
+  <bitmap android:src="@drawable/logo_dark_full" android:gravity="center"/>
+ </item>
+</layer-list>
