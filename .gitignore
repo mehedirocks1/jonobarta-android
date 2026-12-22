@@ -1,0 +1,14 @@
+# Secrets — never commit
+release/
+*.jks
+*.keystore
+*credentials*
+.env
+# Build intermediates / tools
+build/
+tools/
+*.idsig
+# OS / editor
+.DS_Store
+.idea/
+*.iml
