@@ -55,3 +55,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v17.0
 - Fast loading: instant cached render, single fast app-feed endpoint (plugin 2.1.0) with REST fallback, smaller first page, separate image pool, tighter timeouts.
+
+## v18.0
+- Dashed-ring loading splash around Jonobarta icon; content shown only after full load; top loading bar removed from feed loads.
