@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LedgerPress App
  * Description: Full control panel for the Jonobarta Android app: remote config, content, appearance, notifications, announcements, force update, house ads, links, device registry and stats.
- * Version: 2.2.0
+ * Version: 2.3.0
  * Author: LedgerPress
  */
 if (!defined('ABSPATH')) exit;
@@ -82,6 +82,106 @@ add_action('transition_post_status', function ($new, $old, $post) {
         'url' => get_permalink($post), 'post_id' => $post->ID,
     ]);
 }, 10, 3);
+
+
+/* ---------------- App features (v2.3) ----------------
+ * One fast payload for the app's native Promise Clock, Rumor Check,
+ * Dhaka Live (traffic + load shedding) and Price Truth screens.
+ * Reads the theme's accountability/live tables directly (guarded, so
+ * a missing table yields an empty section, never an error) and mirrors
+ * the theme queries: promises overdue-first, rumors published newest
+ * check first, latest price per item, approved live reports from the
+ * last 3 hours aggregated per area+type. Works even if the theme is
+ * switched, since the tables stay behind by design. */
+function lp_app_table_exists($name) {
+    global $wpdb;
+    $table = $wpdb->prefix . 'ledgerpress_' . $name;
+    return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
+}
+function lp_app_features_data() {
+    global $wpdb;
+    $out = [
+        'promises' => [], 'promise_counts' => ['pending' => 0, 'kept' => 0, 'broken' => 0, 'delayed' => 0, 'overdue' => 0, 'total' => 0],
+        'rumors' => [], 'prices' => [],
+        'live' => ['areas' => [], 'status' => []],
+        'generated_at' => current_time('mysql'),
+    ];
+    if (lp_app_table_exists('promises')) {
+        $t = $wpdb->prefix . 'ledgerpress_promises';
+        $today = current_time('Y-m-d');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id,title,promiser_name,promiser_role,promise_text,promised_on,deadline_on,status,verdict_note,source_url,updated_at
+             FROM $t ORDER BY
+               CASE WHEN status='pending' AND deadline_on < %s THEN 0
+                    WHEN status='pending' THEN 1 ELSE 2 END,
+               deadline_on ASC, updated_at DESC LIMIT 50", $today), ARRAY_A);
+        foreach ((array)$rows as $r) {
+            $r['id'] = (int)$r['id'];
+            $r['overdue'] = ($r['status'] === 'pending' && $r['deadline_on'] && $r['deadline_on'] < $today);
+            $out['promises'][] = $r;
+        }
+        foreach ((array)$wpdb->get_results("SELECT status, COUNT(*) c FROM $t GROUP BY status", ARRAY_A) as $r) {
+            if (isset($out['promise_counts'][$r['status']])) $out['promise_counts'][$r['status']] = (int)$r['c'];
+            $out['promise_counts']['total'] += (int)$r['c'];
+        }
+        $out['promise_counts']['overdue'] = (int)$wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM $t WHERE status='pending' AND deadline_on < %s", $today));
+    }
+    if (lp_app_table_exists('rumors')) {
+        $t = $wpdb->prefix . 'ledgerpress_rumors';
+        $rows = $wpdb->get_results(
+            "SELECT id,claim,claim_text,verdict,evidence,source_name,source_url,checked_on
+             FROM $t WHERE status='published' ORDER BY checked_on DESC, id DESC LIMIT 50", ARRAY_A);
+        foreach ((array)$rows as $r) { $r['id'] = (int)$r['id']; $out['rumors'][] = $r; }
+    }
+    if (lp_app_table_exists('price_items') && lp_app_table_exists('price_entries')) {
+        $items = $wpdb->prefix . 'ledgerpress_price_items';
+        $entries = $wpdb->prefix . 'ledgerpress_price_entries';
+        $rows = $wpdb->get_results(
+            "SELECT i.id,i.name,i.unit,i.currency,e.recorded_on,e.official_price,e.market_low,e.market_high,e.source_name,e.source_url
+             FROM $items i JOIN $entries e ON e.item_id=i.id
+             WHERE i.is_active=1 AND e.recorded_on=(SELECT MAX(recorded_on) FROM $entries WHERE item_id=i.id)
+             ORDER BY i.sort_order ASC LIMIT 50", ARRAY_A);
+        foreach ((array)$rows as $r) {
+            $r['id'] = (int)$r['id'];
+            foreach (['official_price','market_low','market_high'] as $k)
+                $r[$k] = ($r[$k] === null || $r[$k] === '') ? null : (float)$r[$k];
+            // Same gap the site card shows: market high vs official rate.
+            $r['gap_percent'] = ($r['official_price'] && $r['market_high'])
+                ? (int)round(($r['market_high'] - $r['official_price']) * 100 / $r['official_price']) : 0;
+            $out['prices'][] = $r;
+        }
+    }
+    if (lp_app_table_exists('live_areas')) {
+        $t = $wpdb->prefix . 'ledgerpress_live_areas';
+        $rows = $wpdb->get_results(
+            "SELECT id,name,city,latitude,longitude FROM $t
+             WHERE city='Dhaka' AND is_active=1 ORDER BY sort_order ASC", ARRAY_A);
+        foreach ((array)$rows as $r) {
+            $r['id'] = (int)$r['id'];
+            $r['latitude'] = $r['latitude'] === null ? null : (float)$r['latitude'];
+            $r['longitude'] = $r['longitude'] === null ? null : (float)$r['longitude'];
+            $out['live']['areas'][] = $r;
+        }
+    }
+    if (lp_app_table_exists('live_reports')) {
+        $t = $wpdb->prefix . 'ledgerpress_live_reports';
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT area_id, report_type, status_value, COUNT(*) AS c, MAX(reported_at) AS last_at
+             FROM $t WHERE moderation='approved' AND reported_at >= DATE_SUB(%s, INTERVAL 3 HOUR)
+             GROUP BY area_id, report_type, status_value", current_time('mysql')), ARRAY_A);
+        $best = [];
+        foreach ((array)$rows as $r) {
+            $key = $r['area_id'] . ':' . $r['report_type'];
+            if (!isset($best[$key]) || (int)$r['c'] > $best[$key]['count']) {
+                $best[$key] = ['area_id' => (int)$r['area_id'], 'type' => $r['report_type'],
+                    'value' => $r['status_value'], 'count' => (int)$r['c'], 'last_at' => $r['last_at']];
+            }
+        }
+        $out['live']['status'] = array_values($best);
+    }
+    return $out;
+}
 
 /* ---------------- REST API ---------------- */
 add_action('rest_api_init', function () {
@@ -174,24 +274,40 @@ add_action('rest_api_init', function () {
             if (!$post || $post->post_type !== 'post' || $post->post_status !== 'publish')
                 return new WP_Error('not_found', 'Story not found', ['status' => 404]);
             $content = apply_filters('the_content', $post->post_content);
-            // Key Points: meta lines first, else extract heading+list from
-            // body and strip the in-body copy (mirrors theme single.php).
-            $kp = [];
-            $kp_raw = get_post_meta($id, '_ledgerpress_key_points', true);
-            if ($kp_raw) $kp = array_values(array_filter(array_map('trim',
-                preg_split('/\r\n|\r|\n/', (string)$kp_raw))));
-            $kp_re = '#<(?:h[2-4]|p)[^>]*>\s*(?:<[^>]+>\s*)*Key\s*[Pp]oints\s*:?\s*(?:</[^>]+>\s*)*</(?:h[2-4]|p)>\s*<(?:ul|ol)[^>]*>(.*?)</(?:ul|ol)>#is';
-            if (preg_match($kp_re, $content, $m)) {
-                if (!$kp && preg_match_all('#<li[^>]*>(.*?)</li>#is', $m[1], $li))
-                    $kp = array_slice(array_values(array_filter(array_map(
-                        function ($v) { return trim(wp_strip_all_tags($v)); }, $li[1]))), 0, 5);
-                $content = preg_replace($kp_re, '', $content, 1);
-            }
-            $content = preg_replace('#<(?:aside|div)[^>]*class="[^"]*key-points[^"]*"[^>]*>.*?</(?:aside|div)>#is', '', $content);
+            // AI summary exactly as theme ledgerpress_ai_summary():
+            // saved meta, else first two sentences of the story.
             $summary = trim((string)get_post_meta($id, '_ledgerpress_ai_summary', true));
             if (!$summary) {
                 $text = preg_replace('/\s+/', ' ', trim(wp_strip_all_tags(strip_shortcodes($post->post_content))));
                 if ($text) $summary = implode(' ', array_slice(preg_split('/(?<=[.!?])\s+/', $text), 0, 2));
+            }
+            // Key Points exactly as theme single.php: extract the in-body
+            // "Key Points" heading+list and strip that copy so it never
+            // duplicates; then meta lines win, else the body list (max 5),
+            // else the first 3 summary sentences. The app shows the box
+            // only when at least 2 points come back, same as the site.
+            // (v2.2 lacked the summary-sentence fallback, so stories with
+            // no meta/body list showed Key Points on the site but not app.)
+            $kp_body = [];
+            $kp_re = '#<(?:h[2-4]|p)[^>]*>\s*(?:<[^>]+>\s*)*Key\s*[Pp]oints\s*:?\s*(?:</[^>]+>\s*)*</(?:h[2-4]|p)>\s*<(?:ul|ol)[^>]*>(.*?)</(?:ul|ol)>#is';
+            if (preg_match($kp_re, $content, $m)) {
+                if (preg_match_all('#<li[^>]*>(.*?)</li>#is', $m[1], $li))
+                    $kp_body = array_values(array_filter(array_map(
+                        function ($v) { return trim(wp_strip_all_tags($v)); }, $li[1])));
+                $content = preg_replace($kp_re, '', $content, 1);
+            }
+            $content = preg_replace('#<(?:aside|div)[^>]*class="[^"]*key-points[^"]*"[^>]*>.*?</(?:aside|div)>#is', '', $content);
+            $kp_raw = get_post_meta($id, '_ledgerpress_key_points', true);
+            if ($kp_raw) {
+                $kp = array_values(array_filter(array_map('trim',
+                    preg_split('/\r\n|\r|\n/', (string)$kp_raw))));
+            } elseif ($kp_body) {
+                $kp = array_slice($kp_body, 0, 5);
+            } elseif ($summary) {
+                $kp = array_slice(array_values(array_filter(array_map('trim',
+                    preg_split('/(?<=[.!?])\s+/', $summary)))), 0, 3);
+            } else {
+                $kp = [];
             }
             $questions = get_post_meta($id, '_ledgerpress_open_questions', true);
             $questions = is_array($questions)
@@ -236,6 +352,12 @@ add_action('rest_api_init', function () {
                 ],
             ];
         },
+    ]);
+    // Native feature screens (v2.3): Promise Clock, Rumor Check,
+    // Dhaka Live (traffic + load shedding), Price Truth — one request.
+    register_rest_route('ledgerpress/v1', '/app-features', [
+        'methods' => 'GET', 'permission_callback' => '__return_true',
+        'callback' => function () { return lp_app_features_data(); },
     ]);
     register_rest_route('ledgerpress/v1', '/push-token', [
         'methods' => 'POST', 'permission_callback' => '__return_true',

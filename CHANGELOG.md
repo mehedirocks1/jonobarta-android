@@ -70,3 +70,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v22.0
 - No loading ring for bottom Sections tab or left navbar/drawer opening (nothing loads); ring kept for home/category/latest/saved/search/article/load-more and drawer item navigation.
+
+## v23.0
+- Share bar icon-only buttons (WhatsApp/Facebook/X/Copy/More); Key Points fixed (theme meta, in-body list, AI-summary fallback); native Promise Clock, Rumor Check, Price Truth and Dhaka Live (Traffic + Load Shedding) screens. Plugin 2.3.0 app-features endpoint.

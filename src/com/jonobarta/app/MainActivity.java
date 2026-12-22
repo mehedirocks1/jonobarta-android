@@ -9,7 +9,7 @@ import org.json.*;import java.io.*;import java.net.*;import java.text.*;import j
 public class MainActivity extends Activity{
  static final String API="https://jonobarta.com/wp-json/wp/v2/";
  static int RED=0xFFC62828; // accent, remote-configurable from App Control plugin
- static final int VERSION_CODE=23; static final String VERSION_NAME="22.0";
+ static final int VERSION_CODE=24; static final String VERSION_NAME="23.0";
  LinearLayout root,list;View drawer;ScrollView feedScroll;TextView status,ticker;HorizontalScrollView catBar;
  EditText search;LinearLayout searchRow;FrameLayout frame;View progress;
  ExecutorService ex=Executors.newFixedThreadPool(4);
@@ -42,6 +42,11 @@ public class MainActivity extends Activity{
  // search, load-more), not only cold open and article open. Silent
  // 60s auto-refresh stays ring-free in the background.
  boolean navLoading=false; View navSplash=null; int navSeq=0; long navShownAt=0;
+ // v23 native feature screens (Promise Clock / Rumor Check / Dhaka
+ // Live / Price Truth): overlay like the article, ring while loading,
+ // back returns to the feed. Data cached 60s across the four screens.
+ View featureWrap=null; String featureKind=null; int featureSeq=0;
+ JSONObject featuresCache=null; long featuresAt=0;
  final Runnable initialTimeout=()->{
   if(!initialLoading)return;initialLoading=false;hideLoadSplash();
   // Never stuck on splash: reveal cached feed if we have it, else the
@@ -49,7 +54,7 @@ public class MainActivity extends Activity{
   if(posts.isEmpty()){skeleton();setLoading(true);}};
  List<JSONObject> pendingPosts=null; View newPill=null;
  final Runnable autoTick=new Runnable(){public void run(){
-  if(resumed&&!articleOpen&&drawer==null&&tab!=2&&catId==0&&query.isEmpty()
+  if(resumed&&!articleOpen&&drawer==null&&featureWrap==null&&tab!=2&&catId==0&&query.isEmpty()
      &&System.currentTimeMillis()-lastFeedAt>=55000)load(true,true);
   autoHandler.postDelayed(this,60000);}};
  // Remote config from LedgerPress App plugin (App Control)
@@ -95,7 +100,7 @@ public class MainActivity extends Activity{
  /* ---------- chrome ---------- */
  void build(){for(Animator a:anims)a.cancel();anims.clear();
   if(loadAnim!=null)loadAnim.cancel();
-  articleWrap=null;drawer=null;pendingPosts=null;newPill=null;
+  articleWrap=null;drawer=null;featureWrap=null;pendingPosts=null;newPill=null;
   frame=new FrameLayout(this);root=new LinearLayout(this);root.setOrientation(1);
   root.setBackgroundColor(bg());frame.addView(root,new FrameLayout.LayoutParams(-1,-1));
   // masthead
@@ -254,8 +259,60 @@ public class MainActivity extends Activity{
      f.setStyle(Paint.Style.FILL);f.setTextAlign(Paint.Align.CENTER);
      f.setTypeface(Typeface.SERIF);f.setTextSize(14.5f*u);
      cv.drawText("Aa",cx,cy+5.2f*u,f);break;}
+    case "wa":{ // WhatsApp: speech bubble + handset, brand green
+     cv.drawCircle(cx,cy-0.6f*u,8.2f*u,p);
+     pa.moveTo(cx-5.6f*u,cy+5.6f*u);pa.lineTo(cx-8.6f*u,cy+9.4f*u);
+     pa.lineTo(cx-1.8f*u,cy+7.2f*u);cv.drawPath(pa,p);
+     Paint f=new Paint(Paint.ANTI_ALIAS_FLAG);f.setColor(col);f.setStyle(Paint.Style.FILL);
+     Path ph=new Path();
+     ph.moveTo(cx-3.4f*u,cy-4.6f*u);ph.cubicTo(cx-4.8f*u,cy-4.6f*u,cx-5.4f*u,cy-3.4f*u,cx-5.2f*u,cy-2.2f*u);
+     ph.cubicTo(cx-4.6f*u,cy+1.6f*u,cx-1.4f*u,cy+4.8f*u,cx+2.4f*u,cy+5.4f*u);
+     ph.cubicTo(cx+3.6f*u,cy+5.6f*u,cx+4.8f*u,cy+5.0f*u,cx+4.8f*u,cy+3.6f*u);
+     ph.lineTo(cx+4.8f*u,cy+2.2f*u);ph.lineTo(cx+1.8f*u,cy+1.2f*u);ph.lineTo(cx+0.8f*u,cy+2.6f*u);
+     ph.cubicTo(cx-0.6f*u,cy+1.8f*u,cx-1.8f*u,cy+0.6f*u,cx-2.6f*u,cy-0.8f*u);
+     ph.lineTo(cx-1.2f*u,cy-1.8f*u);ph.lineTo(cx-2.2f*u,cy-4.6f*u);ph.close();
+     cv.drawPath(ph,f);break;}
+    case "fb":{ // Facebook: filled disc + f
+     Paint f=new Paint(Paint.ANTI_ALIAS_FLAG);f.setColor(col);f.setStyle(Paint.Style.FILL);
+     cv.drawCircle(cx,cy,9.2f*u,f);
+     Paint t=new Paint(Paint.ANTI_ALIAS_FLAG);t.setColor(Color.WHITE);
+     t.setTextAlign(Paint.Align.CENTER);t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+     t.setTextSize(15.5f*u);cv.drawText("f",cx+0.6f*u,cy+7.6f*u,t);break;}
+    case "x":{ // X
+     Paint t=new Paint(Paint.ANTI_ALIAS_FLAG);t.setColor(col);
+     t.setTextAlign(Paint.Align.CENTER);t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+     t.setTextSize(14.5f*u);cv.drawText("X",cx,cy+5.2f*u,t);break;}
+    case "copy":{ // two overlapping sheets
+     cv.drawRoundRect(new RectF(cx-2.5f*u,cy-8.6f*u,cx+8.6f*u,cy+3.5f*u),2.2f*u,2.2f*u,p);
+     Paint f=new Paint(Paint.ANTI_ALIAS_FLAG);f.setColor(bg());f.setStyle(Paint.Style.FILL);
+     RectF front=new RectF(cx-8.6f*u,cy-3.5f*u,cx+2.5f*u,cy+8.6f*u);
+     cv.drawRoundRect(front,2.2f*u,2.2f*u,f);cv.drawRoundRect(front,2.2f*u,2.2f*u,p);break;}
+    case "more":{ // ellipsis
+     Paint f=new Paint(Paint.ANTI_ALIAS_FLAG);f.setColor(col);f.setStyle(Paint.Style.FILL);
+     for(int i=-1;i<=1;i++)cv.drawCircle(cx+i*6.4f*u,cy,2.1f*u,f);break;}
+    case "shield": // Rumor Check
+     pa.moveTo(cx,cy-9*u);pa.lineTo(cx+7.4f*u,cy-6.2f*u);pa.lineTo(cx+7.4f*u,cy+0.5f*u);
+     pa.cubicTo(cx+7.4f*u,cy+5.4f*u,cx+4.2f*u,cy+8.2f*u,cx,cy+9.6f*u);
+     pa.cubicTo(cx-4.2f*u,cy+8.2f*u,cx-7.4f*u,cy+5.4f*u,cx-7.4f*u,cy+0.5f*u);
+     pa.lineTo(cx-7.4f*u,cy-6.2f*u);pa.close();cv.drawPath(pa,p);
+     pa.reset();pa.moveTo(cx-3.6f*u,cy+0.2f*u);pa.lineTo(cx-1.1f*u,cy+2.9f*u);
+     pa.lineTo(cx+4.2f*u,cy-3.2f*u);cv.drawPath(pa,p);break;
+    case "pin": // Dhaka Live
+     pa.moveTo(cx,cy+9.6f*u);
+     pa.cubicTo(cx-6.8f*u,cy+3.4f*u,cx-8.2f*u,cy+0.6f*u,cx-8.2f*u,cy-2.2f*u);
+     pa.arcTo(new RectF(cx-8.2f*u,cy-10.4f*u,cx+8.2f*u,cy+6.0f*u),180,180);
+     pa.cubicTo(cx+8.2f*u,cy+0.6f*u,cx+6.8f*u,cy+3.4f*u,cx,cy+9.6f*u);
+     cv.drawPath(pa,p);cv.drawCircle(cx,cy-2.2f*u,3.1f*u,p);break;
+    case "tag":{ // Price Truth
+     pa.moveTo(cx-8.6f*u,cy-3.4f*u);pa.lineTo(cx-3.4f*u,cy-8.6f*u);
+     pa.lineTo(cx+8.6f*u,cy-8.6f*u);pa.lineTo(cx+8.6f*u,cy+3.4f*u);
+     pa.lineTo(cx+3.4f*u,cy+8.6f*u);pa.close();cv.drawPath(pa,p);
+     Paint f=new Paint(Paint.ANTI_ALIAS_FLAG);f.setColor(col);f.setStyle(Paint.Style.FILL);
+     cv.drawCircle(cx+4.4f*u,cy-4.4f*u,1.9f*u,f);break;}
     default:cv.drawCircle(cx,cy,7*u,p);}}}
- void goHome(){cancelArticleLoading();if(drawer!=null)toggleDrawer(false);
+ void goHome(){cancelArticleLoading();cancelNavLoading();
+  featureSeq++;featureWrap=null;featureKind=null;
+  if(drawer!=null)toggleDrawer(false);
   while(frame.getChildCount()>1)frame.removeViewAt(frame.getChildCount()-1);
   articleOpen=false;currentPost=null;articleScroll=null;articleWrap=null;catId=0;query="";catNameSel="Latest";tab=0;searchOpen=false;
   build();loadCats();load(true);feedScroll.scrollTo(0,0);}
@@ -432,6 +489,10 @@ public class MainActivity extends Activity{
   JSONArray dcats=filteredCats();
   if(dcats!=null)for(int i=0;i<dcats.length();i++){JSONObject c=dcats.optJSONObject(i);
    if(c!=null&&c.optInt("count")>0)addDrawerItem(col,c.optString("name"),c.optInt("id"));}
+  TextView flab=new TextView(this);flab.setText("TRACK & CHECK");flab.setTextSize(11);
+  flab.setTypeface(null,Typeface.BOLD);flab.setTextColor(mut());flab.setLetterSpacing(0.1f);
+  flab.setPadding(dp(4),dp(16),dp(4),dp(4));col.addView(flab);
+  for(String[] f:FEATURES)addDrawerFeature(col,f);
   addDrawerLink(col,"Website","website_url");addDrawerLink(col,"Facebook","facebook_url");
   addDrawerLink(col,"YouTube","youtube_url");addDrawerLink(col,"Privacy Policy","privacy_url");
   addDrawerLink(col,"Terms of Service","terms_url");
@@ -494,7 +555,7 @@ public class MainActivity extends Activity{
     HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
     c.setUseCaches(false);
     c.setConnectTimeout(5000);c.setReadTimeout(9000);
-    c.setRequestProperty("User-Agent","JonobartaAndroid/22.0");c.setRequestProperty("Accept","application/json");
+    c.setRequestProperty("User-Agent","JonobartaAndroid/23.0");c.setRequestProperty("Accept","application/json");
     c.setRequestProperty("Cache-Control","no-cache, no-store, must-revalidate");
     c.setRequestProperty("Pragma","no-cache");
     if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
@@ -520,7 +581,7 @@ public class MainActivity extends Activity{
   String u=url+(url.contains("?")?"&":"?")+"_jb="+System.currentTimeMillis();
   HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
   c.setUseCaches(false);c.setConnectTimeout(5000);c.setReadTimeout(9000);
-  c.setRequestProperty("User-Agent","JonobartaAndroid/22.0");
+  c.setRequestProperty("User-Agent","JonobartaAndroid/23.0");
   c.setRequestProperty("Accept","application/json");
   c.setRequestProperty("Cache-Control","no-cache, no-store, must-revalidate");
   if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
@@ -677,6 +738,8 @@ public class MainActivity extends Activity{
    if(posts.get(i).optInt("id")==leadPostId){JSONObject lp=posts.remove(i);posts.add(0,lp);break;}
   int start=0;
   if(lead){View v=leadView(posts.get(0));list.addView(v);if(animate)entrance(v,0);start=1;
+   if(catId==0){list.addView(sectionHead("Accountability & Live"));
+    list.addView(featureCardsRow());}
    list.addView(sectionHead(catId==0?"Latest News":catNameSel));}
   for(int i=start;i<posts.size();i++){View v=rowView(posts.get(i));list.addView(v);if(animate)entrance(v,i-start);
    if(adEnabled&&adEvery>0&&(i-start+1)%adEvery==0&&i<posts.size()-1)list.addView(adCard());
@@ -793,7 +856,7 @@ public class MainActivity extends Activity{
     if(f.exists()&&f.length()>0)data=readBytes(new FileInputStream(f));
     else{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
      c.setConnectTimeout(7000);c.setReadTimeout(14000);
-     c.setRequestProperty("User-Agent","JonobartaAndroid/22.0");
+     c.setRequestProperty("User-Agent","JonobartaAndroid/23.0");
      if(c.getResponseCode()!=200)return;
      data=readBytes(c.getInputStream());
      try(FileOutputStream o=new FileOutputStream(f)){o.write(data);}}
@@ -1015,19 +1078,28 @@ public class MainActivity extends Activity{
   t.setHighlightColor(Color.TRANSPARENT);t.setTextIsSelectable(true);
   if(Build.VERSION.SDK_INT>=26)t.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
   return t;}
+ // v23: icon-only share buttons (44dp circles, drawn brand glyphs).
+ // The old text chips wrapped/broke mid-word on narrow phones
+ // ("WhatsApp", "Copy link" splitting across lines).
  LinearLayout shareBar(JSONObject p){
   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
   row.setPadding(artPad(),dp(12),artPad(),dp(4));
-  TextView lb=new TextView(this);lb.setText("Share  ");lb.setTextSize(12.5f);
-  lb.setTypeface(null,Typeface.BOLD);lb.setTextColor(mut());row.addView(lb);
   String link=p.optString("link"),ttl=clean(title(p));
-  String[][] btns={{"WhatsApp","wa"},{"Facebook","fb"},{"X","x"},{"Copy link","copy"},{"More","more"}};
-  for(String[] bn:btns){TextView c=chip(bn[0],false);c.setTextSize(12.5f);
-   c.setPadding(dp(12),dp(7),dp(12),dp(7));
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.rightMargin=dp(7);
-   final String kind=bn[1];
-   c.setOnClickListener(v->shareAction(kind,ttl,link));
-   row.addView(c,lp);}
+  Object[][] btns={{"wa","Share on WhatsApp",0xFF1FA855},
+   {"fb","Share on Facebook",0xFF1877F2},{"x","Share on X",fg()},
+   {"copy","Copy link",fg()},{"more","More share options",fg()}};
+  for(Object[] bn:btns){final String kind=(String)bn[0];
+   FrameLayout b=new FrameLayout(this);
+   b.setBackground(roundStroke(soft(),line(),dp(22)));
+   if(Build.VERSION.SDK_INT>=23)b.setForeground(ripple());
+   b.setContentDescription((String)bn[1]);b.setFocusable(true);
+   if(Build.VERSION.SDK_INT>=26)b.setTooltipText((String)bn[1]);
+   View ic=iconView(kind,(Integer)bn[2],40);ic.setBackground(null);
+   b.addView(ic,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.CENTER));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(44),dp(44));
+   lp.rightMargin=dp(10);
+   b.setOnClickListener(v->shareAction(kind,ttl,link));
+   row.addView(b,lp);}
   return row;}
  void shareAction(String kind,String ttl,String link){
   try{
@@ -1067,19 +1139,27 @@ public class MainActivity extends Activity{
   if(kpj!=null)for(int i=0;i<kpj.length();i++)
    if(!kpj.optString(i).trim().isEmpty())kp.add(kpj.optString(i).trim());
   java.util.List<String> kpBody=ArticleHtml.extractKeyPoints(root);
-  if(kp.isEmpty())kp=kpBody;
+  if(kp.isEmpty())kp=kpBody.size()>5?kpBody.subList(0,5):kpBody;
   String plain=root.plainText();
   int words=plain.isEmpty()?0:plain.split("\\s+").length;
   if(artByline!=null)artByline.setText(bylineText(p,words));
-  // AI Summary box
+  // AI Summary (meta, else first two sentences — theme parity)
+  String sum=p.optString("ai_summary","").trim();
+  if(sum.isEmpty()&&!plain.isEmpty()){
+   String[] sent=plain.split("(?<=[.!?])\\s+");
+   sum=sent[0]+(sent.length>1?" "+sent[1]:"");}
   if(summaryWrap!=null){summaryWrap.removeAllViews();
-   String sum=p.optString("ai_summary","").trim();
-   if(sum.isEmpty()&&!plain.isEmpty()){
-    String[] sent=plain.split("(?<=[.!?])\\s+");
-    sum=sent[0]+(sent.length>1?" "+sent[1]:"");}
    if(!sum.isEmpty()){java.util.List<String> one=new ArrayList<>();one.add(sum);
     summaryWrap.addView(infoBox("\u2726  AI SUMMARY",one,false));}}
-  // Key Points box (site shows it when at least 2 points)
+  // Key Points box (site shows it when at least 2 points). Plugin 2.3
+  // already mirrors the theme incl. this fallback; repeat it app-side
+  // so the box still appears if the endpoint is older/returns empty:
+  // first 3 summary sentences, shown only when at least 2.
+  if(kp.isEmpty()&&!sum.isEmpty()){
+   java.util.List<String> fromSum=new ArrayList<>();
+   for(String sent:sum.split("(?<=[.!?])\\s+"))
+    if(!sent.trim().isEmpty()&&fromSum.size()<3)fromSum.add(sent.trim());
+   if(fromSum.size()>=2)kp=fromSum;}
   if(keyWrap!=null){keyWrap.removeAllViews();
    if(kp.size()>=2)keyWrap.addView(infoBox("KEY POINTS",kp,false));}
   // Rich body
@@ -1345,6 +1425,7 @@ public class MainActivity extends Activity{
  void toggleDark(){long now=SystemClock.elapsedRealtime();
   if(now-lastToggleAt<350)return;lastToggleAt=now;
   boolean inArticle=articleOpen&&currentPost!=null;
+  String inFeature=featureWrap!=null?featureKind:null;
   int sy=inArticle&&articleScroll!=null?articleScroll.getScrollY():0;
   String tick=ticker!=null?ticker.getText().toString():"";
   String stat=status!=null?status.getText().toString():"";
@@ -1352,8 +1433,428 @@ public class MainActivity extends Activity{
   build();render(false);renderCatTabs();
   if(ticker!=null&&!tick.isEmpty()){ticker.setText(tick);ticker.setSelected(true);}
   if(status!=null&&!stat.isEmpty())status.setText(stat);
-  if(inArticle){openArticle(currentPost,false);
+  if(inFeature!=null)openFeature(inFeature,false);
+  else if(inArticle){openArticle(currentPost,false);
    if(articleScroll!=null)articleScroll.post(()->articleScroll.scrollTo(0,sy));}}
+
+ /* ---------- native feature screens (v23) ----------
+  * Promise Clock, Rumor Check, Dhaka Live (traffic + load shedding)
+  * and Price Truth as native screens (no WebView), fed by the plugin
+  * /app-features payload with fallback to the theme's existing public
+  * /prices /rumors /live endpoints until plugin 2.3.0 is installed
+  * (Promise Clock data needs the plugin). Ring while a section loads;
+  * opening the drawer itself stays ring-free. Back returns to feed. */
+ static final String[][] FEATURES={
+  {"promise","Promise Clock","Deadlines tracked \u2014 kept or broken?","clock"},
+  {"rumor","Rumor Check","Viral claims checked, with evidence","shield"},
+  {"live","Dhaka Live","Traffic & load shedding \u2014 last 3 hours","pin"},
+  {"price","Price Truth","Official rate vs market price","tag"}};
+ String[] featureMeta(String kind){
+  for(String[] f:FEATURES)if(f[0].equals(kind))return f;return FEATURES[0];}
+ void addDrawerFeature(LinearLayout col,String[] f){
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+  row.setBackground(ripple());row.setPadding(dp(2),dp(8),dp(2),dp(8));
+  row.addView(iconView(f[3],RED,30));
+  TextView t=new TextView(this);t.setText("  "+f[1]);t.setTextSize(16.5f);
+  t.setTextColor(f[0].equals(featureKind)?RED:fg());row.addView(t);
+  row.setContentDescription(f[1]);
+  row.setOnClickListener(v->openFeature(f[0]));
+  col.addView(row);
+  View l=new View(this);l.setBackgroundColor(line());
+  col.addView(l,new LinearLayout.LayoutParams(-1,dp(1)));}
+ View featureCardsRow(){
+  HorizontalScrollView hs=new HorizontalScrollView(this);
+  hs.setHorizontalScrollBarEnabled(false);
+  LinearLayout row=new LinearLayout(this);
+  row.setPadding(dp(16),dp(4),dp(6),dp(8));
+  for(String[] f:FEATURES){
+   LinearLayout c=new LinearLayout(this);c.setOrientation(1);
+   c.setBackground(roundStroke(card(),line(),dp(14)));
+   if(Build.VERSION.SDK_INT>=23)c.setForeground(ripple());
+   c.setPadding(dp(14),dp(13),dp(14),dp(12));
+   c.setContentDescription(f[1]);
+   FrameLayout ic=new FrameLayout(this);
+   ic.setBackground(round(dark?0xFF2A0E0E:0xFFFDECEC,dp(20)));
+   View iv=iconView(f[3],RED,36);iv.setBackground(null);
+   ic.addView(iv,new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.CENTER));
+   c.addView(ic,new LinearLayout.LayoutParams(dp(40),dp(40)));
+   TextView t=new TextView(this);t.setText(f[1]);t.setTextSize(15.5f);
+   t.setTypeface(Typeface.SERIF,Typeface.BOLD);t.setTextColor(fg());
+   t.setPadding(0,dp(9),0,dp(3));c.addView(t);
+   TextView sub=new TextView(this);sub.setText(f[2]);sub.setTextSize(11.5f);
+   sub.setTextColor(mut());sub.setLineSpacing(0,1.3f);
+   sub.setMaxLines(2);sub.setEllipsize(TextUtils.TruncateAt.END);c.addView(sub);
+   TextView open=new TextView(this);open.setText("Open \u2192");open.setTextSize(12);
+   open.setTypeface(null,Typeface.BOLD);open.setTextColor(RED);
+   open.setPadding(0,dp(8),0,0);c.addView(open);
+   final String kind=f[0];
+   c.setOnClickListener(v->openFeature(kind));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(152),-2);
+   lp.rightMargin=dp(10);row.addView(c,lp);}
+  hs.addView(row);return hs;}
+ void openFeature(String kind){openFeature(kind,true);}
+ void openFeature(String kind,boolean ring){
+  if(drawer!=null)toggleDrawer(false);
+  if(featureWrap!=null&&frame!=null)frame.removeView(featureWrap);
+  featureKind=kind;final int seq=++featureSeq;
+  String[] meta=featureMeta(kind);
+  final int ringSeq=ring?showNavLoading("Loading "+meta[1]+"\u2026"):0;
+  FrameLayout wrap=new FrameLayout(this);wrap.setBackgroundColor(bg());
+  ScrollView sv=new ScrollView(this);sv.setVerticalScrollBarEnabled(false);
+  LinearLayout a=new LinearLayout(this);a.setOrientation(1);
+  a.setPadding(0,0,0,dp(40));sv.addView(a);
+  FrameLayout bar=new FrameLayout(this);bar.setPadding(dp(6),dp(6),dp(6),dp(2));
+  LinearLayout leftBar=new LinearLayout(this);leftBar.setGravity(Gravity.CENTER_VERTICAL);
+  View back=iconView("back",fg(),44);back.setContentDescription("Back");
+  back.setOnClickListener(v->closeFeature());leftBar.addView(back);
+  View homeB=iconView("home",RED,44);homeB.setContentDescription("Go to Home");
+  homeB.setOnClickListener(v->goHome());leftBar.addView(homeB);
+  bar.addView(leftBar,new FrameLayout.LayoutParams(-2,-2,Gravity.LEFT|Gravity.CENTER_VERTICAL));
+  ImageView brand=logoView(false,small()?118:tablet()?170:140);
+  brand.setOnClickListener(v->goHome());
+  bar.addView(brand,new FrameLayout.LayoutParams(brand.getLayoutParams().width,
+   brand.getLayoutParams().height,Gravity.CENTER));
+  View dmB=iconView(dark?"sun":"moon",fg(),44);dmB.setContentDescription("Dark mode");
+  dmB.setOnClickListener(v->toggleDark());
+  bar.addView(dmB,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.RIGHT|Gravity.CENTER_VERTICAL));
+  a.addView(bar,new LinearLayout.LayoutParams(-1,dp(58)));
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+  head.setPadding(sidePad(),dp(10),sidePad(),dp(12));
+  FrameLayout ic=new FrameLayout(this);
+  ic.setBackground(round(dark?0xFF2A0E0E:0xFFFDECEC,dp(23)));
+  View iv=iconView(meta[3],RED,40);iv.setBackground(null);
+  ic.addView(iv,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.CENTER));
+  head.addView(ic,new LinearLayout.LayoutParams(dp(46),dp(46)));
+  LinearLayout titles=new LinearLayout(this);titles.setOrientation(1);
+  TextView ht=new TextView(this);ht.setText(meta[1]);ht.setTextSize(24);
+  ht.setTypeface(Typeface.SERIF,Typeface.BOLD);ht.setTextColor(fg());titles.addView(ht);
+  TextView hs2=new TextView(this);hs2.setText(meta[2]);hs2.setTextSize(13);
+  hs2.setTextColor(mut());hs2.setLineSpacing(0,1.3f);titles.addView(hs2);
+  LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(0,-2,1);
+  tlp.leftMargin=dp(12);head.addView(titles,tlp);
+  LinearLayout content=new LinearLayout(this);content.setOrientation(1);
+  content.setPadding(sidePad(),dp(14),sidePad(),0);
+  TextView refresh=chip("Refresh",false);refresh.setTextSize(12.5f);
+  refresh.setPadding(dp(13),dp(7),dp(13),dp(7));
+  refresh.setContentDescription("Refresh "+meta[1]);
+  refresh.setOnClickListener(v->{
+   int rs=showNavLoading("Loading "+meta[1]+"\u2026");
+   loadFeatures(kind,seq,content,rs,true);});
+  head.addView(refresh);
+  a.addView(head);
+  View rule=new View(this);rule.setBackgroundColor(RED);
+  LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(-1,dp(2));
+  rlp.leftMargin=sidePad();rlp.rightMargin=sidePad();a.addView(rule,rlp);
+  a.addView(content);
+  wrap.addView(sv,new FrameLayout.LayoutParams(-1,-1));
+  frame.addView(wrap,new FrameLayout.LayoutParams(-1,-1));featureWrap=wrap;
+  if(ring){wrap.setTranslationX(frame.getWidth()>0?frame.getWidth():dp(400));
+   wrap.animate().translationX(0).setDuration(330)
+    .setInterpolator(new DecelerateInterpolator()).start();}
+  if(navSplash!=null)navSplash.bringToFront();
+  loadFeatures(kind,seq,content,ringSeq,false);}
+ void closeFeature(){featureSeq++;cancelNavLoading();
+  if(featureWrap==null){featureKind=null;return;}
+  final View w=featureWrap;featureWrap=null;featureKind=null;
+  w.animate().translationX(frame.getWidth()).setDuration(260)
+   .setInterpolator(new AccelerateInterpolator())
+   .withEndAction(()->{if(w.getParent()!=null)
+    ((ViewGroup)w.getParent()).removeView(w);}).start();}
+ void loadFeatures(String kind,int seq,LinearLayout content,int ringSeq,boolean force){
+  if(!force&&featuresCache!=null
+     &&(ringSeq==0||System.currentTimeMillis()-featuresAt<60000)){
+   renderFeature(kind,featuresCache,content);hideNavLoading(ringSeq);return;}
+  content.removeAllViews();content.addView(emptyMsg("Loading\u2026"));
+  ex.execute(()->{JSONObject data=fetchFeatures();
+   runOnUiThread(()->{if(seq!=featureSeq||featureWrap==null)return;
+    if(data!=null){featuresCache=data;featuresAt=System.currentTimeMillis();
+     renderFeature(kind,data,content);}
+    else{content.removeAllViews();
+     content.addView(featEmpty("Could not load "+featureMeta(kind)[1]
+      +".\nCheck your connection and tap Refresh."));}
+    hideNavLoading(ringSeq);});});}
+ JSONObject fetchFeatures(){
+  try{JSONObject d=new JSONObject(fetchOnce(
+    "https://jonobarta.com/wp-json/ledgerpress/v1/app-features"));
+   if(d.has("promises")||d.has("rumors")||d.has("prices")||d.has("live"))
+    return d;}catch(Exception ignored){}
+  // Plugin 2.3.0 not installed yet: the theme's existing public
+  // endpoints still cover Rumor Check, Price Truth and Dhaka Live.
+  JSONObject d=new JSONObject();boolean any=false;
+  try{d.put("promises",new JSONArray());
+   d.put("promise_counts",new JSONObject());}catch(Exception ignored){}
+  try{d.put("rumors",new JSONArray(fetchOnce(
+    "https://jonobarta.com/wp-json/ledgerpress/v1/rumors")));any=true;}
+  catch(Exception ignored){try{d.put("rumors",new JSONArray());}catch(Exception e2){}}
+  try{d.put("prices",new JSONArray(fetchOnce(
+    "https://jonobarta.com/wp-json/ledgerpress/v1/prices")));any=true;}
+  catch(Exception ignored){try{d.put("prices",new JSONArray());}catch(Exception e2){}}
+  try{d.put("live",new JSONObject(fetchOnce(
+    "https://jonobarta.com/wp-json/ledgerpress/v1/live")));any=true;}
+  catch(Exception ignored){try{d.put("live",new JSONObject());}catch(Exception e2){}}
+  return any?d:null;}
+ /* feature render helpers */
+ TextView featText(String s,float size,int color,boolean bold,boolean serif){
+  TextView t=new TextView(this);t.setText(s==null?"":s);t.setTextSize(size);
+  t.setTextColor(color);t.setLineSpacing(0,1.38f);
+  if(serif)t.setTypeface(Typeface.SERIF,bold?Typeface.BOLD:Typeface.NORMAL);
+  else if(bold)t.setTypeface(null,Typeface.BOLD);
+  return t;}
+ LinearLayout featCard(){
+  LinearLayout c=new LinearLayout(this);c.setOrientation(1);
+  c.setBackground(roundStroke(card(),line(),dp(14)));
+  c.setPadding(dp(16),dp(14),dp(16),dp(14));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+  lp.bottomMargin=dp(12);c.setLayoutParams(lp);return c;}
+ View featEmpty(String s){
+  LinearLayout c=featCard();
+  TextView t=featText(s,14.5f,mut(),false,false);t.setGravity(Gravity.CENTER);
+  t.setPadding(dp(6),dp(18),dp(6),dp(18));c.addView(t);return c;}
+ TextView verdictChip(String label,int color){
+  TextView t=new TextView(this);t.setText(label);t.setTextSize(10.5f);
+  t.setTypeface(null,Typeface.BOLD);t.setTextColor(Color.WHITE);
+  t.setLetterSpacing(0.06f);t.setGravity(Gravity.CENTER);
+  t.setPadding(dp(10),dp(4),dp(10),dp(4));
+  t.setBackground(round(color,dp(20)));return t;}
+ int statusColor(String st){
+  switch(st==null?"":st){
+   case "kept":case "true":case "clear":case "back":return 0xFF1E8E3E;
+   case "broken":case "false":case "jam":case "out":return RED;
+   case "delayed":case "half-true":case "slow":return 0xFFB26A00;
+   default:return 0xFF6B6B6B;}}
+ String fmtDay(String iso){
+  if(iso==null||iso.length()<10)return "";
+  try{Date d=new SimpleDateFormat("yyyy-MM-dd",Locale.US)
+    .parse(iso.substring(0,10));
+   return new SimpleDateFormat("d MMM yyyy",Locale.ENGLISH).format(d);}
+  catch(Exception e){return iso.substring(0,10);}}
+ String fmtClock(String iso){
+  if(iso==null||iso.length()<16)return "";
+  try{Date d=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US)
+    .parse(iso.substring(0,19));
+   return new SimpleDateFormat("h:mm a",Locale.ENGLISH).format(d);}
+  catch(Exception e){return "";}}
+ String money(JSONObject o,String key){
+  if(o==null||o.isNull(key))return "\u2014";
+  double v=o.optDouble(key,0);if(v<=0)return "\u2014";
+  String n=v==Math.floor(v)?String.valueOf((long)v)
+   :String.format(Locale.US,"%.2f",v).replaceAll("0+$","").replaceAll("\\.$","");
+  return "\u09F3"+n;}
+ void featSource(LinearLayout c,String name,String url){
+  if((name==null||name.isEmpty())&&(url==null||url.isEmpty()))return;
+  TextView t=featText("Source: "+(name==null||name.isEmpty()?"jonobarta.com":name)
+   +(url==null||url.isEmpty()?"":" \u2192"),12,RED,true,false);
+  t.setPadding(0,dp(9),0,0);
+  if(url!=null&&!url.isEmpty()){t.setBackground(ripple());
+   t.setOnClickListener(v->openUrl(url));}
+  c.addView(t);}
+ LinearLayout featHeadRow(String left,String chipLabel,int chipColor){
+  LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);
+  TextView t=featText(left,14,fg(),true,false);
+  r.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+  if(chipLabel!=null&&!chipLabel.isEmpty())r.addView(verdictChip(chipLabel,chipColor));
+  return r;}
+ void renderFeature(String kind,JSONObject d,LinearLayout content){
+  content.removeAllViews();
+  switch(kind){
+   case "rumor":renderRumors(d,content);break;
+   case "live":renderLive(d,content);break;
+   case "price":renderPrices(d,content);break;
+   default:renderPromises(d,content);break;}}
+ void renderPromises(JSONObject d,LinearLayout content){
+  JSONArray arr=d.optJSONArray("promises");
+  JSONObject counts=d.optJSONObject("promise_counts");
+  if(counts==null)counts=new JSONObject();
+  LinearLayout stats=new LinearLayout(this);
+  String[][] boxes={{"kept","Kept"},{"broken","Broken"},
+   {"delayed","Delayed"},{"pending","Pending"}};
+  for(String[] b:boxes){
+   LinearLayout box=new LinearLayout(this);box.setOrientation(1);
+   box.setGravity(Gravity.CENTER);
+   box.setBackground(roundStroke(card(),line(),dp(12)));
+   box.setPadding(dp(4),dp(10),dp(4),dp(10));
+   TextView n=featText(String.valueOf(counts.optInt(b[0],0)),21,
+    statusColor(b[0]),true,true);n.setGravity(Gravity.CENTER);box.addView(n);
+   TextView l=featText(b[1].toUpperCase(),10,mut(),true,false);
+   l.setGravity(Gravity.CENTER);l.setLetterSpacing(0.08f);box.addView(l);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+   lp.rightMargin=dp(8);stats.addView(box,lp);}
+  LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);
+  slp.bottomMargin=dp(12);content.addView(stats,slp);
+  int overdue=counts.optInt("overdue",0);
+  if(overdue>0){TextView t=featText(overdue+(overdue==1
+    ?" promise is":" promises are")
+    +" past deadline \u2014 verdict still pending.",13,RED,true,false);
+   t.setPadding(dp(2),0,dp(2),dp(12));content.addView(t);}
+  if(arr==null||arr.length()==0){
+   content.addView(featEmpty("No promises tracked yet.\n"
+    +"When a public promise is made, it will be clocked here until its deadline."));
+   return;}
+  String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
+  for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);
+   if(o==null)continue;
+   String st=o.optString("status","pending");
+   LinearLayout c=featCard();
+   String who=o.optString("promiser_name","");
+   c.addView(featHeadRow(who.isEmpty()?"Promise":who,
+    st.toUpperCase(),statusColor(st)));
+   String role=o.optString("promiser_role","");
+   if(!role.isEmpty())c.addView(featText(role,12.5f,mut(),false,false));
+   String title=o.optString("title","");
+   if(!title.isEmpty()){TextView t=featText(title,18,fg(),true,true);
+    t.setPadding(0,dp(7),0,0);c.addView(t);}
+   String text=o.optString("promise_text","");
+   if(!text.isEmpty()){TextView t=featText("\u201C"+text+"\u201D",14.5f,mut(),false,true);
+    t.setTypeface(Typeface.SERIF,Typeface.ITALIC);
+    t.setPadding(0,dp(5),0,0);c.addView(t);}
+   StringBuilder meta=new StringBuilder();
+   String promised=fmtDay(o.optString("promised_on",""));
+   String deadline=fmtDay(o.optString("deadline_on",""));
+   if(!promised.isEmpty())meta.append("Promised ").append(promised);
+   if(!deadline.isEmpty()){if(meta.length()>0)meta.append("  \u2022  ");
+    meta.append("Deadline ").append(deadline);}
+   if(meta.length()>0){TextView t=featText(meta.toString(),12.5f,mut(),false,false);
+    t.setPadding(0,dp(8),0,0);c.addView(t);}
+   if(st.equals("pending")&&o.optString("deadline_on","").length()>=10){
+    try{SimpleDateFormat df=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
+     long days=(df.parse(o.optString("deadline_on").substring(0,10)).getTime()
+      -df.parse(today).getTime())/86400000L;
+     String msg=days<0?("Deadline passed "+(-days)+(days==-1?" day":" days")+" ago")
+      :days==0?"Deadline is today"
+      :(days+(days==1?" day":" days")+" left");
+     TextView t=featText(msg,13,days<0?RED:statusColor("delayed"),true,false);
+     t.setPadding(0,dp(4),0,0);c.addView(t);}catch(Exception ignored){}}
+   String note=o.optString("verdict_note","");
+   if(!st.equals("pending")&&!note.isEmpty()){
+    TextView t=featText(note,14,fg(),false,false);
+    t.setPadding(0,dp(8),0,0);c.addView(t);}
+   featSource(c,"",o.optString("source_url",""));
+   content.addView(c);}}
+ void renderRumors(JSONObject d,LinearLayout content){
+  JSONArray arr=d.optJSONArray("rumors");
+  if(arr==null||arr.length()==0){
+   content.addView(featEmpty("No rumor checks published yet.\n"
+    +"Viral claims we verify will appear here with the evidence."));
+   return;}
+  for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);
+   if(o==null)continue;
+   String verdict=o.optString("verdict","unverified");
+   LinearLayout c=featCard();
+   String checked=fmtDay(o.optString("checked_on",""));
+   c.addView(featHeadRow(checked.isEmpty()?"Checked":"Checked "+checked,
+    verdict.replace('-',' ').toUpperCase(),statusColor(verdict)));
+   String claim=o.optString("claim","");
+   if(!claim.isEmpty()){TextView t=featText(claim,18,fg(),true,true);
+    t.setPadding(0,dp(8),0,0);c.addView(t);}
+   String claimText=o.optString("claim_text","");
+   if(!claimText.isEmpty()){TextView t=featText(claimText,14,mut(),false,false);
+    t.setPadding(0,dp(5),0,0);c.addView(t);}
+   String evidence=o.optString("evidence","");
+   if(!evidence.isEmpty()){
+    TextView h=featText("THE EVIDENCE",11,RED,true,false);
+    h.setLetterSpacing(0.08f);h.setPadding(0,dp(11),0,dp(3));c.addView(h);
+    c.addView(featText(evidence,14.5f,fg(),false,false));}
+   featSource(c,o.optString("source_name",""),o.optString("source_url",""));
+   content.addView(c);}}
+ void renderLive(JSONObject d,LinearLayout content){
+  JSONObject live=d.optJSONObject("live");
+  JSONArray areas=live==null?null:live.optJSONArray("areas");
+  JSONArray status=live==null?null:live.optJSONArray("status");
+  java.util.Map<Integer,String> names=new java.util.HashMap<>();
+  if(areas!=null)for(int i=0;i<areas.length();i++){
+   JSONObject a=areas.optJSONObject(i);
+   if(a!=null)names.put(a.optInt("id"),a.optString("name","Area"));}
+  TextView note=featText("Approved reader reports from the last 3 hours. "
+   +"The most-reported status per area is shown.",13,mut(),false,false);
+  note.setPadding(dp(2),0,dp(2),dp(6));content.addView(note);
+  liveSection(content,"Traffic","traffic",status,names,
+   "No traffic reports in the last 3 hours.");
+  liveSection(content,"Load Shedding","power",status,names,
+   "No load-shedding reports in the last 3 hours.");
+  TextView report=chip("Report your area on jonobarta.com",true);
+  LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,-2);
+  rp.gravity=Gravity.CENTER;rp.topMargin=dp(6);report.setLayoutParams(rp);
+  report.setOnClickListener(v->openUrl("https://jonobarta.com/dhaka-live/"));
+  content.addView(report);}
+ void liveSection(LinearLayout content,String title,String type,
+   JSONArray status,java.util.Map<Integer,String> names,String emptyText){
+  LinearLayout h=sectionHead(title);h.setPadding(0,dp(12),0,dp(8));
+  content.addView(h);
+  java.util.List<JSONObject> rows=new ArrayList<>();
+  if(status!=null)for(int i=0;i<status.length();i++){
+   JSONObject o=status.optJSONObject(i);
+   if(o!=null&&type.equals(o.optString("type")))rows.add(o);}
+  Collections.sort(rows,(x,y)->y.optInt("count")-x.optInt("count"));
+  if(rows.isEmpty()){content.addView(featEmpty(emptyText));return;}
+  LinearLayout c=featCard();c.setPadding(dp(16),dp(6),dp(16),dp(6));
+  for(int i=0;i<rows.size();i++){JSONObject o=rows.get(i);
+   String value=o.optString("value","");
+   String label=value.equals("out")?"Power out":value.equals("back")?"Power back"
+    :value.equals("jam")?"Traffic jam":value.equals("slow")?"Slow traffic"
+    :value.equals("clear")?"Road clear":value;
+   LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);
+   r.setPadding(0,dp(10),0,dp(10));
+   View dot=new View(this);dot.setBackground(round(statusColor(value),dp(5)));
+   LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(dp(10),dp(10));
+   dlp.rightMargin=dp(11);r.addView(dot,dlp);
+   LinearLayout col=new LinearLayout(this);col.setOrientation(1);
+   col.addView(featText(names.containsKey(o.optInt("area_id"))
+    ?names.get(o.optInt("area_id")):"Dhaka",15.5f,fg(),true,false));
+   int n=o.optInt("count",0);
+   String last=fmtClock(o.optString("last_at",""));
+   col.addView(featText(n+(n==1?" report":" reports")
+    +(last.isEmpty()?"":"  \u2022  last "+last),12,mut(),false,false));
+   r.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+   r.addView(verdictChip(label.toUpperCase(),statusColor(value)));
+   c.addView(r);
+   if(i<rows.size()-1){View l=new View(this);l.setBackgroundColor(line());
+    c.addView(l,new LinearLayout.LayoutParams(-1,dp(1)));}}
+  content.addView(c);}
+ void renderPrices(JSONObject d,LinearLayout content){
+  JSONArray arr=d.optJSONArray("prices");
+  if(arr==null||arr.length()==0){
+   content.addView(featEmpty("No prices tracked yet.\n"
+    +"Official rates vs market prices will appear here."));
+   return;}
+  String updated=fmtDay(arr.optJSONObject(0)==null?""
+   :arr.optJSONObject(0).optString("recorded_on",""));
+  if(!updated.isEmpty()){TextView t=featText("Updated "+updated
+    +"  \u2022  official rate vs market price",13,mut(),false,false);
+   t.setPadding(dp(2),0,dp(2),dp(12));content.addView(t);}
+  for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);
+   if(o==null)continue;
+   LinearLayout c=featCard();
+   String unit=o.optString("unit","");
+   int gap=o.has("gap_percent")?o.optInt("gap_percent",0)
+    :(o.optDouble("official_price",0)>0&&o.optDouble("market_high",0)>0
+     ?(int)Math.round((o.optDouble("market_high")-o.optDouble("official_price"))
+       *100/o.optDouble("official_price")):0);
+   c.addView(featHeadRow(o.optString("name","Item")
+     +(unit.isEmpty()?"":"  \u2022  per "+unit),
+    gap>0?("+"+gap+"% ABOVE OFFICIAL"):null,RED));
+   LinearLayout cols=new LinearLayout(this);
+   cols.setPadding(0,dp(11),0,0);
+   String market;
+   double lo=o.optDouble("market_low",0),hi=o.optDouble("market_high",0);
+   if(hi<=0)market="\u2014";
+   else if(lo>0&&lo<hi)market=money(o,"market_low")+"\u2013"+money(o,"market_high");
+   else market=money(o,"market_high");
+   cols.addView(priceCol("OFFICIAL",money(o,"official_price"),fg()),
+    new LinearLayout.LayoutParams(0,-2,1));
+   cols.addView(priceCol("MARKET",market,gap>0?RED:fg()),
+    new LinearLayout.LayoutParams(0,-2,1));
+   c.addView(cols);
+   if(gap<=0&&hi>0){TextView t=featText("Selling at the official rate.",
+     12.5f,statusColor("kept"),true,false);
+    t.setPadding(0,dp(8),0,0);c.addView(t);}
+   featSource(c,o.optString("source_name",""),o.optString("source_url",""));
+   content.addView(c);}}
+ LinearLayout priceCol(String label,String value,int color){
+  LinearLayout col=new LinearLayout(this);col.setOrientation(1);
+  TextView l=featText(label,10.5f,mut(),true,false);
+  l.setLetterSpacing(0.08f);col.addView(l);
+  col.addView(featText(value,20,color,true,true));
+  return col;}
 
  /* ---------- remote config (LedgerPress App plugin) ---------- */
  String cfgStr(String k,String d){return cfg==null?d:cfg.optString(k,d);}
@@ -1483,6 +1984,7 @@ public class MainActivity extends Activity{
  // predictive-back dispatcher (targetSdk 35+ devices route the phone back
  // button/gesture there, which is why back used to exit the app).
  void handleBack(){
+  if(featureWrap!=null){closeFeature();return;}
   if(navLoading&&!articleOpen){cancelNavLoading();loadSeq++;
    status.setText(catNameSel+"  \u2022  "+posts.size()+" stories");return;}
   if(articleLoading&&!articleOpen){cancelArticleLoading();
