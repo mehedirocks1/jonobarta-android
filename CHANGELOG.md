@@ -31,3 +31,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v9.0
 - Splash default bright/light, then follows reader light/dark choice; loading dots close under logo.
+
+## v10.0
+- App Control plugin groundwork / remote config groundwork.
