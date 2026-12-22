@@ -9,7 +9,7 @@ import org.json.*;import java.io.*;import java.net.*;import java.text.*;import j
 public class MainActivity extends Activity{
  static final String API="https://jonobarta.com/wp-json/wp/v2/";
  static int RED=0xFFC62828; // accent, remote-configurable from App Control plugin
- static final int VERSION_CODE=22; static final String VERSION_NAME="21.0";
+ static final int VERSION_CODE=23; static final String VERSION_NAME="22.0";
  LinearLayout root,list;View drawer;ScrollView feedScroll;TextView status,ticker;HorizontalScrollView catBar;
  EditText search;LinearLayout searchRow;FrameLayout frame;View progress;
  ExecutorService ex=Executors.newFixedThreadPool(4);
@@ -447,7 +447,7 @@ public class MainActivity extends Activity{
   wrap.setOnClickListener(v->toggleDrawer(false));
   panel.setOnClickListener(v->{});
   frame.addView(wrap,new FrameLayout.LayoutParams(-1,-1));drawer=wrap;
-  showNavLoadingBrief("Loading sections\u2026"); // ring above drawer
+  // v22: no loading ring for Sections tab / drawer open (nothing loads)
   panel.setTranslationX(-dp(300));panel.animate().translationX(0).setDuration(300)
    .setInterpolator(new DecelerateInterpolator()).start();}
  void addDrawerItem(LinearLayout col,String name,int id){TextView t=new TextView(this);t.setText(name);
@@ -494,7 +494,7 @@ public class MainActivity extends Activity{
     HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
     c.setUseCaches(false);
     c.setConnectTimeout(5000);c.setReadTimeout(9000);
-    c.setRequestProperty("User-Agent","JonobartaAndroid/21.0");c.setRequestProperty("Accept","application/json");
+    c.setRequestProperty("User-Agent","JonobartaAndroid/22.0");c.setRequestProperty("Accept","application/json");
     c.setRequestProperty("Cache-Control","no-cache, no-store, must-revalidate");
     c.setRequestProperty("Pragma","no-cache");
     if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
@@ -520,7 +520,7 @@ public class MainActivity extends Activity{
   String u=url+(url.contains("?")?"&":"?")+"_jb="+System.currentTimeMillis();
   HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
   c.setUseCaches(false);c.setConnectTimeout(5000);c.setReadTimeout(9000);
-  c.setRequestProperty("User-Agent","JonobartaAndroid/21.0");
+  c.setRequestProperty("User-Agent","JonobartaAndroid/22.0");
   c.setRequestProperty("Accept","application/json");
   c.setRequestProperty("Cache-Control","no-cache, no-store, must-revalidate");
   if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
@@ -793,7 +793,7 @@ public class MainActivity extends Activity{
     if(f.exists()&&f.length()>0)data=readBytes(new FileInputStream(f));
     else{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
      c.setConnectTimeout(7000);c.setReadTimeout(14000);
-     c.setRequestProperty("User-Agent","JonobartaAndroid/21.0");
+     c.setRequestProperty("User-Agent","JonobartaAndroid/22.0");
      if(c.getResponseCode()!=200)return;
      data=readBytes(c.getInputStream());
      try(FileOutputStream o=new FileOutputStream(f)){o.write(data);}}
