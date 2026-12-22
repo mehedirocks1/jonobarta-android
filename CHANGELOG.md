@@ -61,3 +61,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v19.0
 - Dashed-ring loading when opening any post / moving between posts, incl. push deep-links; back cancels cleanly.
+
+## v20.0
+- Single continuous opening splash (no double load/restart); pull-down-to-refresh removed (auto-refresh covers it).
