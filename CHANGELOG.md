@@ -49,3 +49,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v15.0
 - Saved bookmark filled red + 'Saved' label; Saved tab shows only bookmarks; selected category tab stays visibly selected.
+
+## v16.0
+- Latest auto-refresh every 60s in foreground, resume always refreshes, cache-busting on every request, 'New stories' pill instead of scroll jump.
