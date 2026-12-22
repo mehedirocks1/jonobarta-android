@@ -58,3 +58,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v18.0
 - Dashed-ring loading splash around Jonobarta icon; content shown only after full load; top loading bar removed from feed loads.
+
+## v19.0
+- Dashed-ring loading when opening any post / moving between posts, incl. push deep-links; back cancels cleanly.
