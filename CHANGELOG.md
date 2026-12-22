@@ -10,3 +10,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v2.1
 - Proper release signing (upload key), targetSdk 36 / Android 16, edge-to-edge, Play Store AAB + listing assets.
+
+## v3.0
+- Splash with site logo + loading animation, full-fill app icon, Home from everywhere, responsive layouts, Aa font-size control, custom vector icons, notification scheduling fix.
