@@ -13,3 +13,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v3.0
 - Splash with site logo + loading animation, full-fill app icon, Home from everywhere, responsive layouts, Aa font-size control, custom vector icons, notification scheduling fix.
+
+## v4.0
+- Clean non-stretched icons, proper moon/sun light-dark icon, varied-direction card/loading animations.
