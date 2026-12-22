@@ -40,3 +40,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v12.0
 - No forced notification-permission popup at launch; drawer opt-in instead.
+
+## v13.0
+- Dark/light switching no longer closes app; push clicks deep-link to article; first manual push campaign delivered.
