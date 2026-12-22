@@ -22,3 +22,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v6.0
 - Circle full-fill adaptive app icon (no white ring), system splash.
+
+## v7.0
+- Logo centred in article header, dark/light toggle inside articles, predictive back to previous screen instead of exiting.
