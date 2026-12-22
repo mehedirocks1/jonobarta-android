@@ -16,3 +16,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v4.0
 - Clean non-stretched icons, proper moon/sun light-dark icon, varied-direction card/loading animations.
+
+## v5.0
+- Uncropped padded site logo, faster splash decode.
