@@ -76,3 +76,6 @@ All versions pushed one by one; each version has its own commit and tag.
 
 ## v24.0
 - App update check from GitHub: checks github.com/mehedirocks1/jonobarta-android latest Release (tags fallback), shows an Update available dialog on app open and one background notification per new version, with download link to the GitHub APK / jonobarta.com/app/. Later snoozes 24h; checks throttled (6h foreground, 12h background).
+
+## v25.0
+- Article text fix: justified without big word gaps (full hyphenation + balanced line breaking), no side clipping, responsive padding/font for small and large phones.

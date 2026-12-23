@@ -9,7 +9,7 @@ import org.json.*;import java.io.*;import java.net.*;import java.text.*;import j
 public class MainActivity extends Activity{
  static final String API="https://jonobarta.com/wp-json/wp/v2/";
  static int RED=0xFFC62828; // accent, remote-configurable from App Control plugin
- static final int VERSION_CODE=25; static final String VERSION_NAME="24.0";
+ static final int VERSION_CODE=26; static final String VERSION_NAME="25.0";
  LinearLayout root,list;View drawer;ScrollView feedScroll;TextView status,ticker;HorizontalScrollView catBar;
  EditText search;LinearLayout searchRow;FrameLayout frame;View progress;
  ExecutorService ex=Executors.newFixedThreadPool(4);
@@ -70,7 +70,8 @@ public class MainActivity extends Activity{
  int swDp(){return getResources().getConfiguration().screenWidthDp;}
  boolean small(){return swDp()<360;}boolean tablet(){return swDp()>=600;}
  int sidePad(){return tablet()?dp(56):dp(16);}
- int artPad(){int w=swDp();return w>760?dp((w-680)/2):dp(18);}
+ int artPad(){int w=swDp();return w>760?dp((w-680)/2):w<340?dp(13):w<380?dp(15):dp(18);}
+ float bodySize(){return small()?16.5f:17.5f;}
 
  protected void onCreate(Bundle b){super.onCreate(b);
   dark=getSharedPreferences("p",0).getBoolean("dark",false);syncSplashAlias();
@@ -899,7 +900,7 @@ public class MainActivity extends Activity{
   if(articleWrap!=null&&frame!=null)frame.removeView(articleWrap);
   FrameLayout wrap=new FrameLayout(this);wrap.setBackgroundColor(bg());
   ScrollView sv=new ScrollView(this);sv.setVerticalScrollBarEnabled(false);articleScroll=sv;
-  LinearLayout a=new LinearLayout(this);a.setOrientation(1);a.setPadding(0,0,0,dp(90));sv.addView(a);
+  LinearLayout a=new LinearLayout(this);a.setOrientation(1);a.setPadding(0,0,0,dp(90));a.setClipChildren(false);a.setClipToPadding(false);sv.setClipChildren(false);sv.setClipToPadding(false);sv.addView(a,new ScrollView.LayoutParams(-1,-2));
   // top bar: logo is absolutely centred (FrameLayout gravity), so the
   // back/home icons on the left can never push it right; dark/light
   // toggle stays visible on the right, same as the home masthead.
@@ -943,7 +944,7 @@ public class MainActivity extends Activity{
    catId=(pc!=null&&pc.length()>0)?pc.optInt(0):0;catNameSel=catOf(p);
    query="";tab=1;cancelArticleLoading();build();loadCats();load(true);});
   a.addView(k);
-  TextView t=new TextView(this);t.setText(clean(title(p)));t.setTextSize(29*fontScale);
+  TextView t=new TextView(this);t.setText(clean(title(p)));t.setTextSize((small()?25f:29f)*fontScale);t.setIncludeFontPadding(false);
   t.setTypeface(Typeface.SERIF,Typeface.BOLD);t.setTextColor(fg());t.setLineSpacing(0,1.14f);
   t.setPadding(artPad(),0,artPad(),dp(8));a.addView(t);artTitle=t;
   JSONObject exj=p.optJSONObject("excerpt");
@@ -951,7 +952,7 @@ public class MainActivity extends Activity{
   if(!clean(exHtml).isEmpty()){TextView e=new TextView(this);
    e.setText(inlineSpannable(ArticleHtml.parse(exHtml)));e.setTextSize(16.5f*fontScale);
    e.setTextColor(mut());e.setTypeface(Typeface.SERIF,Typeface.ITALIC);e.setLineSpacing(0,1.4f);
-   e.setMovementMethod(LinkMovementMethod.getInstance());e.setHighlightColor(Color.TRANSPARENT);
+   e.setMovementMethod(LinkMovementMethod.getInstance());e.setHighlightColor(Color.TRANSPARENT);justify(e);
    e.setPadding(artPad(),0,artPad(),dp(12));a.addView(e);artEx=e;}
   TextView d=new TextView(this);d.setText(bylineText(p,0));
   d.setTextSize(12.5f);d.setTextColor(mut());d.setLineSpacing(0,1.35f);
@@ -966,7 +967,7 @@ public class MainActivity extends Activity{
   keyWrap=new LinearLayout(this);keyWrap.setOrientation(1);a.addView(keyWrap);
   artTexts.clear();
   artBodyWrap=new LinearLayout(this);artBodyWrap.setOrientation(1);
-  artBodyWrap.setPadding(artPad(),dp(14),artPad(),dp(6));a.addView(artBodyWrap);
+  artBodyWrap.setPadding(artPad(),dp(14),artPad(),dp(6));artBodyWrap.setClipChildren(false);artBodyWrap.setClipToPadding(false);a.addView(artBodyWrap);
   unknownWrap=new LinearLayout(this);unknownWrap.setOrientation(1);a.addView(unknownWrap);
   a.addView(shareBar(p));
   JSONObject cj=p.optJSONObject("content");
@@ -1085,12 +1086,27 @@ public class MainActivity extends Activity{
   if(rt<=0&&words>0)rt=Math.max(1,(int)Math.round(words/200.0));
   if(rt>0)b.append("  \u2022  ").append(rt).append(" min read");
   return b.toString();}
+ // v25 reading fix: justified text without rivers/gaps or side clipping
+ // on any phone width. Full hyphenation + balanced line breaking lets
+ // Android fit words evenly instead of stretching spaces; a hair of
+ // negative letter-spacing and no font-padding overhang keep glyphs
+ // inside the column. Width is always the full article column.
+ void justify(TextView t){
+  t.setGravity(Gravity.START|Gravity.TOP);
+  t.setIncludeFontPadding(false);
+  t.setLetterSpacing(-0.01f);
+  if(Build.VERSION.SDK_INT>=23){
+   t.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
+   t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_FULL);}
+  if(Build.VERSION.SDK_INT>=26)
+   t.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);}
  TextView artTextView(float base,int color,Typeface tf){
   TextView t=new TextView(this);t.setTextSize(base*fontScale);t.setTextColor(color);
   if(tf!=null)t.setTypeface(tf);t.setTag(base);artTexts.add(t);
   t.setMovementMethod(LinkMovementMethod.getInstance());
   t.setHighlightColor(Color.TRANSPARENT);t.setTextIsSelectable(true);
-  if(Build.VERSION.SDK_INT>=26)t.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD);
+  justify(t);
+  t.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
   return t;}
  // v23: icon-only share buttons (44dp circles, drawn brand glyphs).
  // The old text chips wrapped/broke mid-word on narrow phones
@@ -1215,7 +1231,7 @@ public class MainActivity extends Activity{
  void addPara(ArticleHtml.Node n,LinearLayout out,boolean inQuote){
   ArticleHtml.Node img=findImg(n);
   if(img!=null&&n.plainText().isEmpty()){addImage(img,out,null);return;}
-  TextView t=artTextView(17.5f,fg(),inQuote?Typeface.create(Typeface.SERIF,Typeface.ITALIC):null);
+  TextView t=artTextView(bodySize(),fg(),inQuote?Typeface.create(Typeface.SERIF,Typeface.ITALIC):null);
   t.setText(inlineSpannable(n));t.setLineSpacing(0,1.55f);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
   lp.topMargin=dp(5);lp.bottomMargin=dp(5);t.setLayoutParams(lp);out.addView(t);}
@@ -1224,7 +1240,7 @@ public class MainActivity extends Activity{
   if(tag.matches("h[1-6]")){
    float size=tag.equals("h1")||tag.equals("h2")?24f:tag.equals("h3")?21f:tag.equals("h4")?19f:17.5f;
    TextView t=artTextView(size,fg(),Typeface.create(Typeface.SERIF,Typeface.BOLD));
-   t.setText(inlineSpannable(n));t.setLineSpacing(0,1.2f);
+   t.setText(inlineSpannable(n));t.setLineSpacing(0,1.2f);if(Build.VERSION.SDK_INT>=26)t.setJustificationMode(Layout.JUSTIFICATION_MODE_NONE);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
    lp.topMargin=dp(16);lp.bottomMargin=dp(6);t.setLayoutParams(lp);out.addView(t);return;}
   switch(tag){
@@ -1282,11 +1298,11 @@ public class MainActivity extends Activity{
    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);
    row.setPadding(dp(6+depth*18),dp(3),0,dp(3));
    TextView bullet=new TextView(this);
-   bullet.setText(ordered?(idx++)+".":"\u2022");bullet.setTextSize(17.5f*fontScale);
+   bullet.setText(ordered?(idx++)+".":"\u2022");bullet.setTextSize(bodySize()*fontScale);
    bullet.setTextColor(RED);bullet.setTypeface(null,Typeface.BOLD);
-   bullet.setTag(17.5f);artTexts.add(bullet);
+   bullet.setTag(bodySize());artTexts.add(bullet);
    row.addView(bullet,new LinearLayout.LayoutParams(dp(26),-2));
-   TextView t=artTextView(17.5f,fg(),null);
+   TextView t=artTextView(bodySize(),fg(),null);
    t.setText(inlineSpannable(wrap));t.setLineSpacing(0,1.45f);
    row.addView(t,new LinearLayout.LayoutParams(0,-2,1));
    out.addView(row);
@@ -1379,7 +1395,7 @@ public class MainActivity extends Activity{
    return s.length()>220?s.substring(0,220)+"…":s;}catch(Exception e){return "";}}
  void applyFont(float d){fontScale=Math.max(0.85f,Math.min(1.45f,fontScale+d));saveFont();
   if(fontPct!=null)fontPct.setText(Math.round(fontScale*100)+"%");
-  if(artTitle!=null)artTitle.setTextSize(29*fontScale);
+  if(artTitle!=null)artTitle.setTextSize((small()?25f:29f)*fontScale);
   if(artEx!=null)artEx.setTextSize(16.5f*fontScale);
   for(TextView tv:artTexts){Object tag=tv.getTag();
    if(tag instanceof Float)tv.setTextSize(((Float)tag)*fontScale);}
